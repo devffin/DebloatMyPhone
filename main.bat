@@ -1,17 +1,17 @@
 @echo off
 setlocal
 
-:: DebloatMyPhone version w0011
+:: DebloatMyPhone version w0012
 :: (c) devffin 2026
 
-title DebloatMyPhone w0011
+title DebloatMyPhone w0012
 cd /d "%temp%"
 
 set "adbDir=androSDK"
 set "adbDown=https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
 set "adbZip=androSDK.zip"
 set "finalDir=C:\ADB"
-set "ver=w0011"
+set "ver=w0012"
 
 echo.
 echo [ SETUP ] Checking ADB...
@@ -276,6 +276,8 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
+set "operationError="
+set "stopPackages="
 echo [ OK ] Using device: %device%
 exit /b 0
 
@@ -291,15 +293,45 @@ if /i not "%confirm%"=="YES" exit /b 1
 exit /b 0
 
 :RemovePackage
-adb -s "%device%" shell pm list packages "%~1" 2>nul | findstr /x /c:"package:%~1" >nul
+if defined stopPackages exit /b 1
+adb -s "%device%" get-state >nul 2>&1
 if errorlevel 1 (
+    echo [ ERROR ] Lost ADB connection while checking %~2. Stopping this pass.
+    set "operationError=1"
+    set "stopPackages=1"
+    exit /b 1
+)
+set "packageList=%temp%\DebloatMyPhone-packages-%random%-%random%.tmp"
+adb -s "%device%" shell pm list packages "%~1" > "%packageList%" 2>nul
+if errorlevel 1 (
+    del "%packageList%" >nul 2>&1
+    echo [ ERROR ] ADB failed to check whether %~2 is installed. Stopping this pass.
+    set "operationError=1"
+    set "stopPackages=1"
+    exit /b 1
+)
+findstr /x /c:"package:%~1" "%packageList%" >nul
+if errorlevel 2 (
+    del "%packageList%" >nul 2>&1
+    echo [ ERROR ] Could not read the package list for %~2. Stopping this pass.
+    set "operationError=1"
+    set "stopPackages=1"
+    exit /b 1
+)
+if errorlevel 1 (
+    del "%packageList%" >nul 2>&1
     echo [ SKIP ] %~2 is not installed.
     exit /b 0
 )
+del "%packageList%" >nul 2>&1
 if defined selectMode (
     choice /c YN /n /m "  Remove %~2 (%~1)? [Y/N] "
     if errorlevel 2 (
         echo [ KEEP ] %~2
+        exit /b 0
+    )
+    if not errorlevel 1 (
+        echo [ KEEP ] Selection cancelled; keeping %~2.
         exit /b 0
     )
 )
@@ -307,6 +339,7 @@ echo [ REMOVE ] %~2 (%~1)...
 adb -s "%device%" shell pm uninstall --user 0 "%~1"
 if errorlevel 1 (
     echo [ ERROR ] Failed to remove %~1. Check the device connection and package state.
+    set "operationError=1"
 ) else (
     echo [ OK ] Removed for user 0. Use Restore to reinstall it for this user.
 )
@@ -317,6 +350,7 @@ echo [ RESTORE ] %~1 for user 0...
 adb -s "%device%" shell cmd package install-existing --user 0 "%~1"
 if errorlevel 1 (
     echo [ ERROR ] Could not restore %~1. It may not exist in the system image.
+    set "operationError=1"
 ) else (
     echo [ OK ] Restore command completed for %~1.
 )
@@ -324,9 +358,15 @@ exit /b 0
 
 :Finished
 echo.
+if defined operationError (
+    echo +--------------------------------------------------------------+
+    echo ^|  FINISHED WITH ERRORS - review the messages above.            ^|
+    echo +--------------------------------------------------------------+
+) else (
 echo +--------------------------------------------------------------+
 echo ^|  DONE - changes apply to Android user 0.                     ^|
 echo ^|  Some apps may require a reboot to disappear.                ^|
 echo +--------------------------------------------------------------+
+)
 pause
 exit /b 0
