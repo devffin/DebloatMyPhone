@@ -2,7 +2,7 @@
 
 DebloatMyPhone is a Windows batch script for removing selected pre-installed Android apps through Android Debug Bridge (ADB). It does not require root access.
 
-> **Current version: w0011**
+> **Current version: w0012**
 
 ## Features
 
