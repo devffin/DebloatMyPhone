@@ -1,17 +1,17 @@
 @echo off
 setlocal
 
-:: DebloatMyPhone version w0012
+:: DebloatMyPhone version w0014
 :: (c) devffin 2026
 
-title DebloatMyPhone w0012
+title DebloatMyPhone w0014
 cd /d "%temp%"
 
 set "adbDir=androSDK"
 set "adbDown=https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
 set "adbZip=androSDK.zip"
 set "finalDir=C:\ADB"
-set "ver=w0012"
+set "ver=w0014"
 
 echo.
 echo [ SETUP ] Checking ADB...
@@ -73,15 +73,16 @@ echo  [6] Choose apps individually
 echo.
 echo  MANAGEMENT
 echo  --------------------------------------------------------------
-echo  [7] Restore an app by package name
-echo  [8] Show connected devices
-echo  [9] Exit
+echo  [7] Install FOSS alternatives
+echo  [8] Restore an app by package name
+echo  [9] Show connected devices
+echo  [10] Exit
 echo.
 echo  --------------------------------------------------------------
 echo  Changes apply to Android user 0. Review each list carefully.
 echo.
 set "choice="
-set /p "choice=  Select an option [1-9]: "
+set /p "choice=  Select an option [1-10]: "
 
 if "%choice%"=="1" goto DebloatAll
 if "%choice%"=="2" goto GoogleApps
@@ -89,9 +90,10 @@ if "%choice%"=="3" goto XiaomiApps
 if "%choice%"=="4" goto SamsungApps
 if "%choice%"=="5" goto OtherApps
 if "%choice%"=="6" goto SelectApps
-if "%choice%"=="7" goto RestoreSpecific
-if "%choice%"=="8" goto ListDevices
-if "%choice%"=="9" exit /b 0
+if "%choice%"=="7" goto FossMenu
+if "%choice%"=="8" goto RestoreSpecific
+if "%choice%"=="9" goto ListDevices
+if "%choice%"=="10" exit /b 0
 goto Menu
 
 :DebloatAll
@@ -155,6 +157,50 @@ call :OtherList
 set "selectMode="
 call :Finished
 goto Menu
+
+:FossMenu
+call :Confirm "Install selected FOSS apps from the official F-Droid repository over HTTPS."
+if errorlevel 1 goto Menu
+call :ChooseDevice
+if errorlevel 1 goto Menu
+echo.
+echo  FOSS ALTERNATIVES
+echo  --------------------------------------------------------------
+echo  [1] Install F-Droid
+echo  [2] Install Open Camera
+echo  [3] Choose from more FOSS alternatives
+echo  [4] Back
+echo.
+set "fossChoice="
+set /p "fossChoice=  Select an option [1-4]: "
+if "%fossChoice%"=="1" call :InstallFossPackage org.fdroid.fdroid "F-Droid"
+if "%fossChoice%"=="2" call :InstallFossPackage net.sourceforge.opencamera "Open Camera"
+if "%fossChoice%"=="3" call :FossAlternatives
+if "%fossChoice%"=="4" goto Menu
+if not "%fossChoice%"=="1" if not "%fossChoice%"=="2" if not "%fossChoice%"=="3" goto Menu
+call :Finished
+goto Menu
+
+:FossAlternatives
+echo.
+echo  MORE FOSS ALTERNATIVES
+echo  --------------------------------------------------------------
+echo  Answer Y to install an app or N to skip it.
+echo  Some apps need an account or compatible service to be useful.
+echo.
+call :OfferFossPackage org.mozilla.fennec_fdroid "Fennec F-Droid" "Open-source web browser"
+call :OfferFossPackage app.organicmaps "Organic Maps" "Offline maps and navigation"
+call :OfferFossPackage org.fossify.gallery "Fossify Gallery" "Local photo and video gallery"
+call :OfferFossPackage com.fsck.k9 "K-9 Mail" "Email client; configure your mail account"
+call :OfferFossPackage org.fossify.notes "Fossify Notes" "Local notes app"
+call :OfferFossPackage org.fossify.calendar "Fossify Calendar" "Calendar app"
+call :OfferFossPackage org.schabi.newpipe "NewPipe" "Alternative front-end for online video"
+call :OfferFossPackage org.jitsi.meet "Jitsi Meet" "Video meetings; requires a compatible service"
+call :OfferFossPackage org.fossify.filemanager "Fossify File Manager" "Manage local files"
+call :OfferFossPackage org.fossify.musicplayer "Fossify Music Player" "Play local music files"
+call :OfferFossPackage com.nextcloud.client "Nextcloud" "File sync; requires a Nextcloud server/account"
+call :OfferFossPackage de.danoeh.antennapod "AntennaPod" "Podcast player"
+exit /b 0
 
 :RestoreSpecific
 call :ChooseDevice
@@ -356,6 +402,44 @@ if errorlevel 1 (
 )
 exit /b 0
 
+:InstallFossPackage
+if defined operationError exit /b 1
+set "fossApk=%temp%\DebloatMyPhone-%~1.apk"
+del "%fossApk%" >nul 2>&1
+echo [ DOWNLOAD ] %~2 from the official F-Droid repository...
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $id='%~1'; $api=Invoke-RestMethod -Uri ('https://f-droid.org/api/v1/packages/'+$id); $version=[long]$api.suggestedVersionCode; if ($api.packageName -ne $id -or -not ($api.packages | Where-Object { [long]$_.versionCode -eq $version })) { throw 'F-Droid returned unexpected package metadata.' }; $apk=Join-Path $env:TEMP ('DebloatMyPhone-'+$id+'.apk'); Invoke-WebRequest -Uri ('https://f-droid.org/repo/'+$id+'_'+$version+'.apk') -OutFile $apk; if (-not (Test-Path -LiteralPath $apk) -or (Get-Item -LiteralPath $apk).Length -lt 100000) { throw 'Downloaded APK is missing or unexpectedly small.' }"
+if errorlevel 1 (
+    del "%fossApk%" >nul 2>&1
+    echo [ ERROR ] Could not download the current %~2 APK from F-Droid.
+    set "operationError=1"
+    exit /b 1
+)
+echo [ INSTALL ] %~2 on device %device%...
+adb -s "%device%" install -r "%fossApk%"
+if errorlevel 1 (
+    echo [ ERROR ] Could not install %~2. Check Android compatibility and device storage.
+    set "operationError=1"
+) else (
+    echo [ OK ] %~2 installed.
+)
+del "%fossApk%" >nul 2>&1
+exit /b 0
+
+:OfferFossPackage
+if defined operationError exit /b 1
+echo [ OFFER ] %~2 - %~3
+choice /c YN /n /m "  Install %~2? [Y/N] "
+if errorlevel 2 (
+    echo [ SKIP ] Keeping %~2 uninstalled.
+    exit /b 0
+)
+if not errorlevel 1 (
+    echo [ SKIP ] Selection cancelled; %~2 will not be installed.
+    exit /b 0
+)
+call :InstallFossPackage %~1 "%~2"
+exit /b 0
+
 :Finished
 echo.
 if defined operationError (
@@ -364,8 +448,7 @@ if defined operationError (
     echo +--------------------------------------------------------------+
 ) else (
 echo +--------------------------------------------------------------+
-echo ^|  DONE - changes apply to Android user 0.                     ^|
-echo ^|  Some apps may require a reboot to disappear.                ^|
+echo ^|  OPERATION COMPLETE - review the status messages above.       ^|
 echo +--------------------------------------------------------------+
 )
 pause
