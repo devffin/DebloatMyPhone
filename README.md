@@ -2,7 +2,7 @@
 
 DebloatMyPhone is a Windows batch script for removing selected pre-installed Android apps through Android Debug Bridge (ADB). It does not require root access.
 
-> **Current version: w0012**
+> **Current version: w0014**
 
 ## Features
 
@@ -10,6 +10,7 @@ DebloatMyPhone is a Windows batch script for removing selected pre-installed And
 - Remove all curated apps, choose a manufacturer category, or review installed apps one by one.
 - Select a connected Android device or use the first authorized device.
 - Restore a package for Android user 0 when it is still available in the device's system image.
+- Install F-Droid, Open Camera, or individually selected FOSS alternatives from the official F-Droid repository.
 - Download and set up Google's Android Platform Tools when ADB is not found.
 
 ## Requirements
@@ -17,7 +18,7 @@ DebloatMyPhone is a Windows batch script for removing selected pre-installed And
 - Windows with Command Prompt, PowerShell, and `curl`.
 - An Android device with **USB debugging** enabled.
 - A USB connection and authorization of this computer on the device.
-- Internet access if ADB needs to be downloaded.
+- Internet access to download ADB when needed or install FOSS apps.
 
 ## Getting started
 
@@ -36,11 +37,35 @@ If ADB is not installed, the script downloads Google's official Platform Tools a
 | 1 | Remove all apps in the curated Google, Xiaomi, Samsung, and third-party lists |
 | 2-5 | Remove apps from one category |
 | 6 | Review each installed curated app and choose **Y** to remove or **N** to keep it |
-| 7 | Restore an app by entering its exact package name |
-| 8 | List connected devices |
-| 9 | Exit |
+| 7 | Install F-Droid, Open Camera, or choose more FOSS alternatives |
+| 8 | Restore an app by entering its exact package name |
+| 9 | List connected devices |
+| 10 | Exit |
 
 For options that remove apps, the script asks for confirmation and lets you select the target device. Leaving the device ID blank selects the first authorized device.
+
+The FOSS installer retrieves the latest listed version from F-Droid's official package API and downloads the APK from `https://f-droid.org/repo/` over HTTPS. The extended alternatives menu asks separately whether to install each app. Installing an alternative does **not** automatically remove its proprietary counterpart. Android may reject an installation if the device is incompatible or has a conflicting version signed by another key.
+
+### FOSS alternatives
+
+The extended menu includes these optional apps:
+
+| App | Alternative for | Notes |
+| --- | --- | --- |
+| Fennec F-Droid | Chrome or Samsung Internet | Open-source web browser |
+| Organic Maps | Google Maps | Offline maps and navigation |
+| Fossify Gallery | Google Photos or Samsung Gallery | Local gallery; does not provide Google Photos cloud backup |
+| K-9 Mail | Gmail | Email client; configure your mail account |
+| Fossify Notes | Google Keep or Samsung Notes | Notes app |
+| Fossify Calendar | Google Calendar or Samsung Calendar | Calendar app |
+| NewPipe | YouTube | Alternative front-end for online video |
+| Jitsi Meet | Google Meet | Video meetings require a compatible service |
+| Fossify File Manager | Google Files or Samsung My Files | Manage local files |
+| Fossify Music Player | YouTube Music or Samsung Music | Plays local music files |
+| Nextcloud | Google Drive | File sync requires a Nextcloud server/account |
+| AntennaPod | Podcast apps | Podcast player |
+
+These are independent apps, not exact replacements for every proprietary feature or cloud service. Review the description and install only the apps you want.
 
 ## Curated app categories
 
@@ -59,7 +84,7 @@ Some listed apps provide features you may use, including vendor app stores, brow
 
 The script uses `pm uninstall --user 0`, which removes the selected app for Android's primary user rather than deleting its APK from the system partition. This is generally reversible when the package remains in the system image.
 
-Use menu option **7** and enter the exact package name to try restoring an app. This method cannot restore every app: user-installed or otherwise absent packages may need to be reinstalled from their original source or an app store.
+Use menu option **8** and enter the exact package name to try restoring an app. This method cannot restore every app: user-installed or otherwise absent packages may need to be reinstalled from their original source or an app store.
 
 ## Safety notes
 
